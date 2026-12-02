@@ -75,7 +75,7 @@ An entry is an eligible target only if it **passes every** rule below.
 - **Why:** A character (isChar) is an atomic glyph (its `code` is a shape, e.g. "VL6:0,8;DOT:0,16"). Interpreting it tests vocabulary recall, not the interpretation of composed meaning.
 
 ### 3. Only dictionary words are targets  `#require-word`
-- **Rule:** Entries must be flagged `isWord`.
+- **Rule:** Entries must be flagged `isWord`. In an export that flags no entry (the dictionary no longer sends the flag), every entry that is not a character counts as flagged.
 - **Why:** The task is "interpret this Bliss WORD". Entries the dictionary does not mark as a word are out of scope.
 
 ### 4. Spelling must be a B-code word  `#valid-bcode-spelling`

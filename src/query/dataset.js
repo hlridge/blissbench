@@ -140,7 +140,11 @@ export const createDataset = ({ entries, modifiers, indicators }) => {
     }
   };
 
-  const normalized = entries.map(normalizeRawEntry);
+  // The word flag is read per export, not per entry: a snapshot that flags words leaves the flag
+  // off the entries it does not count as words, so only an export that flags none at all (as the
+  // dictionary's exports no longer do) makes a word of every entry that is not a character.
+  const flagsWords = entries.some((raw) => raw.isWord !== undefined);
+  const normalized = entries.map((raw) => normalizeRawEntry(raw, { flagsWords }));
   const byId = new Map();
   const bySpelling = new Map();
   const byBaseSpelling = new Map();

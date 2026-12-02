@@ -9,7 +9,11 @@
  *
  * Raw entries look like:
  *   { id, gloss, filename, isChar, pos, code, bciAvId, explanation,
- *     derivationParts, isWord, isIndicator, isNonPreferred, isDualForm, ... }
+ *     derivationParts, isIndicator, isNonPreferred, isDualForm, ... }
+ *
+ * Older exports also flag words (`isWord`). The dictionary no longer sends that flag, since a
+ * word is any entry that is not a character, so an export without it makes a word of every
+ * entry that is not a character (see normalizeRawEntry).
  *
  * Word entries carry the B-code spelling in `code` (e.g. "B804/B401").
  * Characters/indicators carry shape codes (e.g. "VL6:0,8;DOT:0,16") and are
@@ -24,7 +28,13 @@ const unique = (values) => [...new Set(values.filter(Boolean))];
 const cleanText = (value) =>
   `${value || ''}`.replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
 
-export const normalizeRawEntry = (raw) => {
+/**
+ * @param {object} raw - one entry of the export
+ * @param {{ flagsWords?: boolean }} [options] - whether the export the entry comes from flags its
+ *   words with `isWord`. A snapshot that does keeps its own flags (and with them its frozen
+ *   target set); in one that does not, a word is any entry that is not a character.
+ */
+export const normalizeRawEntry = (raw, { flagsWords = true } = {}) => {
   const numericId = Number(raw.id);
   if (!Number.isInteger(numericId)) {
     // A bad id would otherwise become the string "BNaN" and silently collide with
@@ -47,7 +57,7 @@ export const normalizeRawEntry = (raw) => {
     // ("approve-(to)", underscores) and zero genuine answers. The gloss is the answer
     // source (and only as reliable as the dictionary, glosses can be uneven or wrong).
     isChar: Boolean(raw.isChar),
-    isWord: Boolean(raw.isWord),
+    isWord: flagsWords ? Boolean(raw.isWord) : !raw.isChar,
     isIndicator: Boolean(raw.isIndicator),
     isNonPreferred: Boolean(raw.isNonPreferred),
     isDualForm: Boolean(raw.isDualForm),

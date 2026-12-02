@@ -53,7 +53,9 @@ export const eligibilityRules = [
     why:
       'The task is "interpret this Bliss WORD". Entries the dictionary does not mark as a ' +
       'word are out of scope.',
-    rule: 'Entries must be flagged `isWord`.',
+    rule:
+      'Entries must be flagged `isWord`. In an export that flags no entry (the dictionary no ' +
+      'longer sends the flag), every entry that is not a character counts as flagged.',
     test: (subject) => subject.entry.isWord === true
   },
   {
