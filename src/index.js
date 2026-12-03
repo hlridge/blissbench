@@ -21,6 +21,7 @@
  *     // ...build YOUR prompt from ctx, call YOUR model, emit a submission row...
  *   }
  */
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
@@ -37,6 +38,12 @@ export const paths = {
   indicators: resolve(KIT_ROOT, 'data/indicators.json')
 };
 
+// The 2026-05-23 snapshot, which the published sets were built from (data/manifest.json). Its
+// sets were frozen while a spelling with a kerning mark did not parse, which left its 168 kerned
+// words out of the sets and out of every context, so it is still read that way. Every other
+// snapshot is read past its kerning marks (see createDataset's skipKerningMarks).
+const SNAPSHOT_2026_05_23_SHA256 = 'b54a1ec3bf215f3d85de3a44daf0f6de4fda173d7d74707ad787fe5e6ecfa164';
+
 const readJson = async (filePath) => JSON.parse(await readFile(filePath, 'utf8'));
 
 /**
@@ -47,14 +54,17 @@ export const loadKit = async (options = {}) => {
   const sourcePath = options.sourcePath || paths.defaultSource;
   const modifiersPath = options.modifiersPath || paths.modifiers;
   const indicatorsPath = options.indicatorsPath || paths.indicators;
-  const source = await readJson(sourcePath);
+  const sourceBuffer = await readFile(sourcePath);
+  const source = JSON.parse(sourceBuffer.toString('utf8'));
   const modifiers = await readJson(modifiersPath);
   const indicators = await readJson(indicatorsPath);
   const entries = Array.isArray(source) ? source : source.data;
   if (!Array.isArray(entries)) {
     throw new Error(`Expected ${sourcePath} to be an array or an object with a "data" array.`);
   }
-  const dataset = createDataset({ entries, modifiers, indicators });
+  const sourceSha256 = createHash('sha256').update(sourceBuffer).digest('hex');
+  const skipKerningMarks = sourceSha256 !== SNAPSHOT_2026_05_23_SHA256;
+  const dataset = createDataset({ entries, modifiers, indicators, skipKerningMarks });
   return {
     dataset,
     modifiers,
@@ -85,7 +95,13 @@ export {
   buildContiguousSpans,
   isBCodeWordSpelling
 } from './lib/bcode.js';
-export { getAnswers, getAnswerKey, getExplanation, normalizeRawEntry } from './lib/entry.js';
+export {
+  getAnswers,
+  getAnswerKey,
+  getExplanation,
+  normalizeRawEntry,
+  withoutKerningMarks
+} from './lib/entry.js';
 export { expandAnswerKey, needsCuration, DIALECT_PAIRS } from './rules/answer-aliases.js';
 export { CURATED_ALIASES, CURATION_META } from './rules/answer-alias-curation.js';
 export {

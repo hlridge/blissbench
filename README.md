@@ -393,6 +393,12 @@ Drop a newer Blissary dictionary export (same shape) into `data/`, point `loadKi
 it, and run `npm run build`. You get a new frozen set with a new `sha256`; agree on which
 snapshot a round uses. All runs in a round share that hash and the set seed.
 
+Exports since 2026-12-02 give the spelling under `spellingCode`, older ones under `code`; the
+kit reads either. It reads a spelling past its kerning marks (`RK:-2`, `AK:1.5`: the space
+between two characters, no meaning), except in the bundled 2026-05-23 snapshot. That one's sets
+were frozen while a kerned spelling did not parse, so its 168 kerned words are neither targets
+nor related words, and stay that way for as long as it is the snapshot in use.
+
 ## License
 
 - **Code:** Mozilla Public License 2.0 (`LICENSE`). Import it anywhere; MPL only asks that

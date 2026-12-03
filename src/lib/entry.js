@@ -15,9 +15,13 @@
  * word is any entry that is not a character, so an export without it makes a word of every
  * entry that is not a character (see normalizeRawEntry).
  *
- * Word entries carry the B-code spelling in `code` (e.g. "B804/B401").
- * Characters/indicators carry shape codes (e.g. "VL6:0,8;DOT:0,16") and are
- * canonically addressable as `B{id}`.
+ * Word entries carry the B-code spelling (e.g. "B804/B401"): under `spellingCode` in exports
+ * since 2026-12-02, under `code` in older ones. Characters/indicators carry shape codes
+ * (e.g. "VL6:0,8;DOT:0,16") and are canonically addressable as `B{id}`.
+ *
+ * A spelling may hold kerning marks between its characters ("B313/RK:-2/B516/B1162", or AK:
+ * for an absolute distance). They set the space between two characters and carry no meaning,
+ * so a reader that skips them sees the word's characters (see withoutKerningMarks).
  */
 
 import { expandAnswerKey } from '../rules/answer-aliases.js';
@@ -28,27 +32,45 @@ const unique = (values) => [...new Set(values.filter(Boolean))];
 const cleanText = (value) =>
   `${value || ''}`.replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
 
+const KERNING_MARK_RE = /^(?:RK|AK):[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/i;
+
+/**
+ * A spelling without its kerning marks: "B313/RK:-2/B516/B1162" -> "B313/B516/B1162". Anything
+ * else is returned as given, so a shape code or a malformed spelling still fails where it did.
+ */
+export const withoutKerningMarks = (spelling) =>
+  typeof spelling === 'string'
+    ? spelling
+        .split('/')
+        .filter((token) => !KERNING_MARK_RE.test(token.trim()))
+        .join('/')
+    : spelling;
+
 /**
  * @param {object} raw - one entry of the export
- * @param {{ flagsWords?: boolean }} [options] - whether the export the entry comes from flags its
- *   words with `isWord`. A snapshot that does keeps its own flags (and with them its frozen
- *   target set); in one that does not, a word is any entry that is not a character.
+ * @param {{ flagsWords?: boolean, skipKerningMarks?: boolean }} [options]
+ *   - flagsWords: whether the export the entry comes from flags its words with `isWord`. A
+ *     snapshot that does keeps its own flags (and with them its frozen target set); in one that
+ *     does not, a word is any entry that is not a character.
+ *   - skipKerningMarks: read the spelling without its kerning marks. Off, a kerned spelling is
+ *     not a B-code word spelling, which is how the snapshot of the published sets was read.
  */
-export const normalizeRawEntry = (raw, { flagsWords = true } = {}) => {
+export const normalizeRawEntry = (raw, { flagsWords = true, skipKerningMarks = true } = {}) => {
+  const rawSpelling = raw.spellingCode !== undefined ? raw.spellingCode : raw.code;
   const numericId = Number(raw.id);
   if (!Number.isInteger(numericId)) {
     // A bad id would otherwise become the string "BNaN" and silently collide with
     // every other malformed row: fail loudly so a corrupt custom snapshot is obvious.
     throw new Error(
       `Snapshot row has invalid id ${JSON.stringify(raw.id)} ` +
-        `(gloss=${raw.gloss || ''}, code=${raw.code || ''}); expected an integer.`
+        `(gloss=${raw.gloss || ''}, spelling=${rawSpelling || ''}); expected an integer.`
     );
   }
   return {
     id: `B${numericId}`,
     numericId,
     bciAvId: raw.bciAvId,
-    spelling: raw.code,
+    spelling: skipKerningMarks ? withoutKerningMarks(rawSpelling) : rawSpelling,
     gloss: raw.gloss || '',
     pos: raw.pos || '',
     explanation: raw.explanation || '',

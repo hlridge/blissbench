@@ -17,7 +17,13 @@ import {
   parseBCodeWord,
   normalizeSpelling
 } from '../lib/bcode.js';
-import { normalizeRawEntry, getAnswers, getAnswerKey, getExplanation } from '../lib/entry.js';
+import {
+  normalizeRawEntry,
+  withoutKerningMarks,
+  getAnswers,
+  getAnswerKey,
+  getExplanation
+} from '../lib/entry.js';
 import { evaluateEligibility } from '../rules/eligibility-rules.js';
 import {
   setModifierReference,
@@ -95,8 +101,16 @@ const spanBaseSet = (baseArr) => {
   return set;
 };
 
-export const createDataset = ({ entries, modifiers, indicators }) => {
+/**
+ * @param {object} options
+ * @param {boolean} [options.skipKerningMarks=true] - read every spelling, the entries' and the
+ *   caller's, without its kerning marks. Off, a kerned spelling does not parse, so its word is
+ *   neither a target nor a related word: how the snapshot of the published sets was read
+ *   (loadKit turns it off for that snapshot only).
+ */
+export const createDataset = ({ entries, modifiers, indicators, skipKerningMarks = true }) => {
   setModifierReference(modifiers);
+  const readSpelling = (spelling) => (skipKerningMarks ? withoutKerningMarks(spelling) : spelling);
   // Curated indicator meaning (authoritative; NOT the dictionary gloss).
   const indicatorByCode = new Map(((indicators && indicators.entries) || []).map((e) => [e.code, e]));
 
@@ -144,7 +158,7 @@ export const createDataset = ({ entries, modifiers, indicators }) => {
   // off the entries it does not count as words, so only an export that flags none at all (as the
   // dictionary's exports no longer do) makes a word of every entry that is not a character.
   const flagsWords = entries.some((raw) => raw.isWord !== undefined);
-  const normalized = entries.map((raw) => normalizeRawEntry(raw, { flagsWords }));
+  const normalized = entries.map((raw) => normalizeRawEntry(raw, { flagsWords, skipKerningMarks }));
   const byId = new Map();
   const bySpelling = new Map();
   const byBaseSpelling = new Map();
@@ -199,7 +213,7 @@ export const createDataset = ({ entries, modifiers, indicators }) => {
 
   const findBySpelling = (spelling) => {
     try {
-      return bySpelling.get(normalizeSpelling(spelling)) || [];
+      return bySpelling.get(normalizeSpelling(readSpelling(spelling))) || [];
     } catch {
       return [];
     }
@@ -208,7 +222,8 @@ export const createDataset = ({ entries, modifiers, indicators }) => {
   // Indicator-AGNOSTIC lookup: preferred entries whose BASE character sequence
   // matches `spelling` ignoring all indicators (sense + grammatical). So
   // findByBaseSpelling('B206/B259/B532') returns both the noun and the verb form.
-  const findByBaseSpelling = (spelling) => byBaseSpelling.get(baseSequenceOf(spelling)) || [];
+  const findByBaseSpelling = (spelling) =>
+    byBaseSpelling.get(baseSequenceOf(readSpelling(spelling))) || [];
 
   // A word's OWN indicators (curated meaning), so a helper that is the ACTION or
   // DESCRIPTION form is shown as such — "how its meaning came to be". Matching is
@@ -475,7 +490,7 @@ export const createDataset = ({ entries, modifiers, indicators }) => {
   };
 
   const modifiersOf = (spelling) => {
-    const parsed = parseBCodeWord(spelling);
+    const parsed = parseBCodeWord(readSpelling(spelling));
     return {
       matches: findModifierMatches(parsed),
       leadingRun: findLeadingModifierRun(parsed),
@@ -489,7 +504,7 @@ export const createDataset = ({ entries, modifiers, indicators }) => {
    * dictionary, which under-explains indicators and mis-marks some).
    */
   const indicatorsOf = (spelling) => {
-    const parsed = parseBCodeWord(spelling);
+    const parsed = parseBCodeWord(readSpelling(spelling));
     return parsed.indicators.map((indicator) => {
       const ref = indicatorByCode.get(indicator.spelling);
       return {
@@ -591,7 +606,7 @@ export const createDataset = ({ entries, modifiers, indicators }) => {
   const buildContextFromSpelling = (rawSpelling, options = {}) => {
     let spelling;
     try {
-      spelling = normalizeSpelling(rawSpelling);
+      spelling = normalizeSpelling(readSpelling(rawSpelling));
     } catch {
       throw new Error(`Not a B-code word spelling: ${JSON.stringify(rawSpelling)}`);
     }
