@@ -83,9 +83,9 @@ test('eligibility: real word passes, character/indicator/full-modifier fail', as
 });
 
 test('scoreRow: noun matching, punctuation-insensitive, rank-aware', () => {
-  const key = { targetId: 'B1164', pos: 'noun', answers: ['abortion (induced)'] };
-  const r = scoreRow(['abortion', 'termination', 'miscarriage', 'abortion (induced)', 'loss'], key);
-  assert.equal(r.rank, 4);      // "abortion" alone ≠ "abortion induced"; match at #4
+  const key = { targetId: 'B1164', pos: 'noun', answers: ['induced abortion'] };
+  const r = scoreRow(['abortion', 'termination', 'miscarriage', 'Induced-abortion.', 'loss'], key);
+  assert.equal(r.rank, 4);      // "abortion" alone ≠ "induced abortion"; match at #4
   assert.equal(r.top1, false);
   assert.equal(r.top5, true);
 });
@@ -151,8 +151,8 @@ test('scorer refuses to write inside the frozen data dir', () => {
 test('loadKit produces a stable eligible target count', async () => {
   const kit = await loadKit();
   const report = kit.dataset.eligibilityReport();
-  assert.equal(report.total, 6420);
-  assert.equal(report.eligible, 4186);
+  assert.equal(report.total, 6556);
+  assert.equal(report.eligible, 4745);
 });
 
 test('buildContext is leak-free (no target-private fields)', async () => {

@@ -21,15 +21,15 @@ referenced, not vendored; the curated glosses and explanations are this kit's ow
 
 Bundled data
 ------------
-`data/blissary-bliss-dictionary-export-2026-05-23.json` and every artifact derived
-from it (`data/targets.jsonl`, `data/answers.jsonl`, `data/sets/*`, `data/modifiers.json`)
-contain Blissymbolics dictionary content licensed under
-Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0):
-https://creativecommons.org/licenses/by-sa/4.0/
+`data/blissary-bliss-dictionary-export-2026-12-03.json` and every artifact derived
+from it (`data/targets.jsonl`, `data/answers.jsonl`, `data/answer-aliases.jsonl`,
+`data/sets/*`, `data/modifiers.json`) contain Blissymbolics dictionary content licensed
+under Creative Commons Attribution 4.0 International (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0/
 
-Attribution:
-- Blissary, author: Hannes Ljusås, source: https://blissary.com
-- BCI-AV, author: Blissymbolics Communication International,
-  source: https://blissymbolics.org/index.php/symbol-files
+Attribution, as the export gives it:
+- Blissary.com (https://blissary.com/licence), CC BY 4.0
+  Its symbol meanings draw on BCI-AV's authorized vocabulary (Blissymbolics
+  Communication International); the sources are listed at https://blissary.com/licence
 
-If you redistribute or adapt the data, keep this attribution and the ShareAlike terms.
+If you redistribute or adapt the data, keep this attribution.

@@ -24,6 +24,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, basename } from 'node:path';
 import { indicators, indicatorGroups } from '../src/indicators/bliss-indicators.js';
+import { paths } from '../src/index.js';
 
 const KIT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUTPUT = resolve(KIT_ROOT, 'data/indicators.json');
@@ -32,7 +33,7 @@ const sourceArg = (() => {
   const i = process.argv.indexOf('--source');
   return i !== -1 && process.argv[i + 1] ? resolve(process.cwd(), process.argv[i + 1]) : null;
 })();
-const SNAPSHOT = sourceArg || resolve(KIT_ROOT, 'data/blissary-bliss-dictionary-export-2026-05-23.json');
+const SNAPSHOT = sourceArg || paths.defaultSource;
 
 const main = async () => {
   // Cross-check against the snapshot (best-effort; our curation is authoritative).

@@ -1,28 +1,27 @@
 {
-  "kitVersion": "0.4.0",
-  "sourceFile": "blissary-bliss-dictionary-export-2026-05-23.json",
-  "sha256": "b54a1ec3bf215f3d85de3a44daf0f6de4fda173d7d74707ad787fe5e6ecfa164",
-  "generatedAt": "2026-06-19T16:54:02.313Z",
+  "kitVersion": "0.5.0",
+  "sourceFile": "blissary-bliss-dictionary-export-2026-12-03.json",
+  "sha256": "bdf096f48e2eb4406833da00eade5512b32c067629d6d88f3538b9f97742bc9f",
+  "generatedAt": "2026-12-03T09:46:22.935Z",
   "counts": {
-    "total": 6420,
-    "eligible": 4186,
+    "total": 6556,
+    "eligible": 4745,
     "excludedByPrimaryRule": {
-      "exclude-characters": 1165,
-      "exclude-indicators": 40,
-      "valid-bcode-spelling": 188,
-      "min-two-characters": 400,
-      "exclude-full-modifier": 14,
-      "exclude-non-preferred": 134,
-      "require-word": 293
+      "exclude-characters": 1168,
+      "exclude-indicators": 41,
+      "min-two-characters": 419,
+      "exclude-full-modifier": 15,
+      "exclude-non-preferred": 142,
+      "valid-bcode-spelling": 26
     },
     "failsRuleIndependent": {
-      "exclude-characters": 1205,
-      "require-word": 1490,
-      "valid-bcode-spelling": 1334,
-      "min-two-characters": 1814,
-      "exclude-indicators": 40,
-      "exclude-non-preferred": 167,
-      "exclude-full-modifier": 37
+      "exclude-characters": 1209,
+      "require-word": 1209,
+      "min-two-characters": 1654,
+      "exclude-full-modifier": 99,
+      "exclude-indicators": 41,
+      "exclude-non-preferred": 168,
+      "valid-bcode-spelling": 26
     }
   },
   "sets": {
@@ -31,6 +30,13 @@
       "pos",
       "charBucket"
     ],
+    "order": {
+      "base": "src/sets/base-order.json",
+      "baseFrom": "0.4.0",
+      "baseCount": 4186,
+      "kept": 4183,
+      "appended": 562
+    },
     "sizes": [
       50,
       100,
@@ -61,7 +67,7 @@
       },
       {
         "size": "all",
-        "count": 4186,
+        "count": 4745,
         "file": "set-all.jsonl"
       }
     ]
@@ -93,13 +99,21 @@
   ],
   "normalizationRuleIds": [
     "lowercase",
+    "fold-accents",
+    "drop-bracketed-note",
     "strip-punctuation",
     "collapse-whitespace",
-    "verb-infinitive"
+    "drop-leading-article",
+    "british-american",
+    "verb-infinitive",
+    "ignore-spaces"
+  ],
+  "matchingRuleIds": [
+    "singular-plural"
   ],
   "answerAliases": {
-    "count": 876,
-    "formsAdded": 1051,
-    "curated": 721
+    "count": 954,
+    "formsAdded": 1143,
+    "curated": 809
   }
 }

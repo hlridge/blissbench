@@ -65,7 +65,10 @@ export const eligibilityRules = [
     why:
       'Only B-code word spellings (e.g. "B804/B401") have the character structure this ' +
       'benchmark is about. Shape/primitive codes are drawing instructions, not interpretable words.',
-    rule: 'The entry\'s `code` must parse as a B-code word spelling.',
+    rule:
+      'The entry\'s spelling (`spellingCode`, or `code` in older exports), read past its layout ' +
+      'marks (kerning marks such as "AK:1.5" between characters, and a "^" after a character, ' +
+      'which only place things in the drawing), must parse as a B-code word spelling.',
     test: (subject) => subject.parsed !== null
   },
   {

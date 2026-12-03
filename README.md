@@ -146,7 +146,7 @@ Full file list:
 | --- | --- |
 | `CONTRACT.md` | every eligibility + scoring rule, generated from the rule registries |
 | `docs/DECISIONS.md` | the design rationale, in plain English |
-| `data/blissary-…-2026-05-23.json` | the pinned Blissary dictionary snapshot, meanings draw on BCI-AV vocabulary (swappable) |
+| `data/blissary-…-2026-12-03.json` | the pinned Blissary dictionary snapshot, meanings draw on BCI-AV vocabulary (swappable) |
 | `data/targets.jsonl` | the frozen eligible targets, what we test |
 | `data/answers.jsonl` | the hidden answer key, used only by the scorer |
 | `data/manifest.json` | snapshot hash + counts; runs must share the same `sha256` |
@@ -329,7 +329,9 @@ node bin/score.js --submission results/my-run.jsonl --set all # the official run
 The sets are fixed and **nested**: the 50-word list sits inside the 100, the 100 inside the
 300, and so on up to `all` (every target). Try a small one while you iterate, then run `all` for
 a real score. Each list is balanced by part of speech and word length, so even the 50 broadly
-mirrors the dominant pos/length mix (the rarest classes appear only in the larger sets).
+mirrors the dominant pos/length mix (the rarest classes appear only in the larger sets). The
+order is kept from version to version (`src/sets/base-order.json`): a subset keeps its words,
+and words new to a snapshot come after all the others, so they reach only the larger sets.
 
 | Set | Targets | ~95% CI | Use |
 | --- | ---: | ---: | --- |
@@ -337,7 +339,7 @@ mirrors the dominant pos/length mix (the rarest classes appear only in the large
 | `100` | 100 | ±9.8% | rough |
 | `300` | 300 | ±5.7% | close runs start to separate |
 | `1000` | 1000 | ±3.1% | solid |
-| `all` | 4186 | 0 (census) | official |
+| `all` | 4745 | 0 (census) | official |
 
 The CI applies to the proper subsets, which are samples of the eligible set. `all` is every
 eligible target, so the official score is a census, not a sample: it has no sampling error and
@@ -394,17 +396,44 @@ it, and run `npm run build`. You get a new frozen set with a new `sha256`; agree
 snapshot a round uses. All runs in a round share that hash and the set seed.
 
 Exports since 2026-12-02 give the spelling under `spellingCode`, older ones under `code`; the
-kit reads either. It reads a spelling past its kerning marks (`RK:-2`, `AK:1.5`: the space
-between two characters, no meaning), except in the bundled 2026-05-23 snapshot. That one's sets
-were frozen while a kerned spelling did not parse, so its 168 kerned words are neither targets
-nor related words, and stay that way for as long as it is the snapshot in use.
+kit reads either. It reads every spelling past its layout marks, which change how a word is
+drawn and never what it means: kerning marks between characters (`RK:-2`, `AK:1.5`) and a `^`
+after a character (`B100/B513^`, which places an indicator in some unclear cases). An export
+without the `isWord` flag counts every entry that is not a character as a word.
+
+The build keeps the subsets' order (`src/sets/base-order.json`) and warns about any target whose
+gloss needs an alias judgement it does not have yet (`docs/answer-alias-curation.md`). A
+judgement is made against one snapshot's gloss, so after a swap, re-judge every curated target
+whose gloss changed.
+
+## Changes
+
+**0.5.0** breaks comparability with 0.4.0 once, on purpose: the questions, the answer keys and
+the scoring all changed together, so scores from the two versions do not compare.
+
+- **New snapshot:** the 2026-12-03 Blissary export (CC BY 4.0), with 4745 targets (0.4.0: 4186).
+  4183 of the old targets remain. 3 left: one is now spelled as a single character, one now
+  contains a Latin letter, and one id now belongs to an indicator. 562 joined, most of them
+  words the old reading skipped.
+- **Layout marks are read past:** kerning marks and the `^` after a character. 0.4.0 left out
+  every word that had one.
+- **Scoring**, on the answer key and the guesses alike: accents are ignored (é = e); a bracketed
+  note is ignored ("Mercury (planet)" = "Mercury"); a leading "a", "an" or "the" is ignored;
+  British and American spellings compare as one, by pattern plus a word list; spaces and
+  hyphens inside an answer are ignored ("fish bone" = "fishbone" = "fish-bone"); the singular
+  and plural of the last word count as the same. Each rule is in `CONTRACT.md`.
+- **Subsets keep their words:** sets 50, 100 and 300 are word for word those of 0.4.0, and set
+  1000 differs by one word (one that is no longer a target).
+- **Alias judgements** for the new snapshot: 90 new targets, and 12 whose gloss changed.
+- `createDataset` no longer takes `skipKerningMarks`. New exports: `withoutLayoutMarks`,
+  `spellingOfRawEntry` and the `matchingRules` registry.
 
 ## License
 
 - **Code:** Mozilla Public License 2.0 (`LICENSE`). Import it anywhere; MPL only asks that
   edits to MPL files stay open.
-- **Bundled dictionary data** (`data/*.json`, `*.jsonl`): Creative Commons Attribution-ShareAlike
-  4.0, © Blissymbolics Communication International and Blissary (Hannes Ljusås). See `NOTICE`.
+- **Bundled dictionary data** (`data/*.json`, `*.jsonl`): Creative Commons Attribution 4.0
+  (CC BY 4.0), Blissary.com (https://blissary.com/licence). See `NOTICE`.
 - The modifier **set** (which sequences are modifiers, their tiers and conditional exceptions)
   originates from the BCI-AV head-glyph exclusions in
   [bliss-svg-builder](https://github.com/hlridge/bliss-svg-builder) (MPL-2.0), referenced, not

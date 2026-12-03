@@ -29,6 +29,8 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { modifiers, conditionalExceptions, knownGaps } from '../src/modifiers/bliss-modifiers.js';
 import { normalizeSpelling, parseBCodeWord } from '../src/lib/bcode.js';
+import { spellingOfRawEntry } from '../src/lib/entry.js';
+import { paths } from '../src/index.js';
 
 const KIT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUTPUT = resolve(KIT_ROOT, 'data/modifiers.json');
@@ -36,7 +38,7 @@ const sourceArg = (() => {
   const i = process.argv.indexOf('--source');
   return i !== -1 && process.argv[i + 1] ? resolve(process.cwd(), process.argv[i + 1]) : null;
 })();
-const SNAPSHOT = sourceArg || resolve(KIT_ROOT, 'data/blissary-bliss-dictionary-export-2026-05-23.json');
+const SNAPSHOT = sourceArg || paths.defaultSource;
 
 const main = async () => {
   // Build the snapshot gloss lookups (by B-id for single codes; by canonical
@@ -57,13 +59,15 @@ const main = async () => {
     const id = `B${Number(row.id)}`;
     const gloss = `${row.gloss || ''}`.trim();
     if (!glossById.has(id)) glossById.set(id, gloss);
+    // Read the spelling the way the kit does (spellingCode or code, past layout marks).
+    const spelling = spellingOfRawEntry(row);
     try {
-      const sp = normalizeSpelling(row.code);
+      const sp = normalizeSpelling(spelling);
       if (!glossBySpelling.has(sp)) glossBySpelling.set(sp, gloss);
     } catch {
       // shape/primitive codes have no word spelling
     }
-    const b = baseOf(row.code);
+    const b = baseOf(spelling);
     if (b && !glossByBase.has(b)) glossByBase.set(b, gloss);
   }
   const dictGloss = (spelling, codes) => {

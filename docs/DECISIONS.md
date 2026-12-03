@@ -73,7 +73,9 @@ Full text + per-rule exclusion counts are in `CONTRACT.md`. The intent behind th
 - **Be scoreable.** `require-answer` drops entries with no English gloss to grade against.
 - **Don't double-count concepts.** `exclude-non-preferred` (see §5).
 
-Result on the pinned snapshot: **4186 eligible targets of 6420 entries.**
+Result on the pinned snapshot (2026-12-03, since 0.5.0): **4745 eligible targets of 6556
+entries.** Up to 0.4.0 the 2026-05-23 snapshot gave 4186 of 6420; counts in the sections below
+were measured on that snapshot unless they say otherwise.
 
 ## 5. Non-preferred entries are excluded: as targets *and* as helpers
 
@@ -176,9 +178,18 @@ Detail in `CONTRACT.md`; the reasoning:
 - **Bracketed disambiguators don't have to be guessed** (the head word, plural, reordered,
   and dialect spellings are all accepted); see §15, logged per target in
   `data/answer-aliases.jsonl`.
-- **Normalization is applied identically to answers and candidates** (lowercase,
-  strip punctuation to spaces, collapse whitespace) so the comparison is
-  apples-to-apples and not tripped up by formatting.
+- **Normalization is applied identically to answers and candidates** (lowercase, accents
+  folded, a bracketed note dropped, punctuation to spaces, whitespace collapsed, a leading
+  article dropped, British spelling rewritten to American, spaces removed) so the comparison
+  is not tripped up by how a word is written. A form difference is never a different answer:
+  "fish bone", "fishbone" and "fish-bone", "fiancé" and "fiance", "colour" and "color" name
+  the same thing. The cost is accepted and documented in each rule: a few phrases that differ
+  only by a space ("every day", "everyday") or only look like a spelling pattern now merge.
+- **Singular and plural of the last word count as the same** (§19). The plural in Bliss is an
+  indicator, and the number of an English gloss mostly comes from English usage ("gloves",
+  "scales"), so a guess in the other number names the same concept. A few words change meaning
+  with their number ("cheers", "twins"); measured on saved runs, about 15 right answers are
+  gained per full run against about 1 wrong.
 - **Verbs are compared in `to …` form.** The dictionary glosses action words as infinitives;
   normalising both sides to `to drive` keeps verb scoring consistent however a pipeline
   phrases it.
@@ -202,7 +213,10 @@ Detail in `CONTRACT.md`; the reasoning:
 Fixed **nested** subsets (50 ⊂ 100 ⊂ 300 ⊂ 1000 ⊂ all), built with seed `blissbench-v1`
 and **stratified by part-of-speech** so even the 50-set broadly mirrors the dominant mix (the
 rarest pos classes appear only in the larger sets). Same seed →
-every run gets identical sets. Iterate on a small set; an **official** score is
+every run gets identical sets. **The order is kept across versions** (§19,
+`src/sets/base-order.json`): re-drawing after a snapshot swap would reshuffle every stratum
+that gained a word, and with it every subset, so earlier small-set results would stop lining
+up word for word. Iterate on a small set; an **official** score is
 `--set all` with full coverage (the scorer says so explicitly). CIs are listed so you
 don't over-read sub-CI differences as signal.
 
@@ -225,7 +239,33 @@ keeps `CONTRACT.md` honest and the artifacts reproducible.
 
 Drop a newer Blissary dictionary export (same shape) into `data/`, point `loadKit`/scripts at it,
 and re-run the builds. You get a new frozen set with a new `sha256`; agree on which snapshot a
-round uses. All runs must share the same hash **and** seed for scores to compare.
+round uses. All runs must share the same hash **and** seed for scores to compare. After a swap,
+re-judge every curated alias whose gloss changed (the build only warns about missing ones), and
+at the release replace `src/sets/base-order.json` with the new `set-all` order.
+
+## 19. 0.5.0: one break that carries every fix
+
+Kerning marks hid 158 words from the 0.4.0 benchmark (a kerned spelling did not parse, so the
+word was neither a target nor a related word), and fixing that changes the questions, so scores
+stop comparing anyway. Rather than break comparability once per fix, 0.5.0 bundles them:
+
+- **A newer snapshot** (2026-12-03), read the way the dictionary now writes it: the spelling
+  under `spellingCode`, no `isWord` flag (every entry that is not a character is a word), and
+  **layout marks read past**. Layout marks change the drawing, never the meaning: kerning marks
+  between characters (`AK:1.5`, `RK:-2`) and a `^` after a character, which places an indicator
+  in some unclear cases. Words whose spelling contains a Latin letter (`XHIV`, `XALLAH`) stay
+  out: the letters spell the answer.
+- **Six scoring rules** (§9, `CONTRACT.md`): accents, a bracketed note in a guess, a leading
+  article, British/American by pattern, spaces and hyphens, singular/plural. Each was measured
+  first by re-scoring saved runs (no model calls), one rule at a time: together they raise top-1
+  by about 1.1 to 1.3 points and top-5 by 0.7 to 1.1 per full run, with the order of the
+  measured prompts unchanged and no word changed only by two rules combining.
+- **Subsets keep their words.** The base order is 0.4.0's `set-all`; the 562 new targets are
+  appended, stratified among themselves, so sets 50, 100 and 300 are unchanged word for word and
+  set 1000 differs by one word.
+- **A second curation round** (`CURATION_META.rounds`): 90 new targets judged, 12 re-judged
+  because their gloss changed, 2 retired (one no longer a target, one whose gloss became clean).
+  The coverage guard now checks every target, not only those whose key grew.
 
 ## 13. Neighbours: the third match group (shared-affix words)
 

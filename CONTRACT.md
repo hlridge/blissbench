@@ -6,10 +6,10 @@
 
 ## Snapshot
 
-- Source: `data/blissary-bliss-dictionary-export-2026-05-23.json`
-- SHA-256: `b54a1ec3bf215f3d85de3a44daf0f6de4fda173d7d74707ad787fe5e6ecfa164`
-- Kit version: `0.4.0`
-- Entries: **6420** total → **4186** eligible targets
+- Source: `data/blissary-bliss-dictionary-export-2026-12-03.json`
+- SHA-256: `bdf096f48e2eb4406833da00eade5512b32c067629d6d88f3538b9f97742bc9f`
+- Kit version: `0.5.0`
+- Entries: **6556** total → **4745** eligible targets
 
 Scores are comparable only across runs that share the same SHA-256 (and set seed).
 
@@ -79,7 +79,7 @@ An entry is an eligible target only if it **passes every** rule below.
 - **Why:** The task is "interpret this Bliss WORD". Entries the dictionary does not mark as a word are out of scope.
 
 ### 4. Spelling must be a B-code word  `#valid-bcode-spelling`
-- **Rule:** The entry's `code` must parse as a B-code word spelling.
+- **Rule:** The entry's spelling (`spellingCode`, or `code` in older exports), read past its layout marks (kerning marks such as "AK:1.5" between characters, and a "^" after a character, which only place things in the drawing), must parse as a B-code word spelling.
 - **Why:** Only B-code word spellings (e.g. "B804/B401") have the character structure this benchmark is about. Shape/primitive codes are drawing instructions, not interpretable words.
 
 ### 5. At least two characters  `#min-two-characters`
@@ -106,15 +106,15 @@ independently (these overlap, e.g. a character also lacks a B-code spelling).
 
 | Rule | Primary reason | Fails rule (independent) |
 | --- | ---: | ---: |
-| `#exclude-indicators` | 40 | 40 |
-| `#exclude-characters` | 1165 | 1205 |
-| `#require-word` | 293 | 1490 |
-| `#valid-bcode-spelling` | 188 | 1334 |
-| `#min-two-characters` | 400 | 1814 |
-| `#exclude-full-modifier` | 14 | 37 |
+| `#exclude-indicators` | 41 | 41 |
+| `#exclude-characters` | 1168 | 1209 |
+| `#require-word` | 0 | 1209 |
+| `#valid-bcode-spelling` | 26 | 26 |
+| `#min-two-characters` | 419 | 1654 |
+| `#exclude-full-modifier` | 15 | 99 |
 | `#require-answer` | 0 | 0 |
-| `#exclude-non-preferred` | 134 | 167 |
-| **eligible** | **4186** | |
+| `#exclude-non-preferred` | 142 | 168 |
+| **eligible** | **4745** | |
 
 ## How we score
 
@@ -135,12 +135,30 @@ independently (these overlap, e.g. a character also lacks a B-code spelling).
 
 1. **Case-insensitive** `#lowercase`: Lowercase the value.  
    *Why:* Capitalization is not part of the meaning; "Drive" and "drive" should match.
-2. **Ignore punctuation** `#strip-punctuation`: Drop apostrophes, then replace every remaining character except a-z, 0-9, whitespace and hyphen with a space.  
-   *Why:* Trailing periods, brackets, quotes etc. are noise ("drive." matches "drive"). An apostrophe joins a word rather than separating it, so it is dropped, not split: "let's" matches "lets" and "o'clock" matches "oclock", not two separate tokens.
-3. **Collapse whitespace** `#collapse-whitespace`: Collapse runs of whitespace to a single space and trim.  
+2. **Accents ignored** `#fold-accents`: Remove the accents from letters (é -> e, ö -> o, ñ -> n), and write æ as "ae" and œ as "oe".  
+   *Why:* An accent does not change which word is meant: "fiance" and "fiancé", "coup d'etat" and "coup d'état" name the same thing. Without this step an accented letter became a space (the next step keeps only a-z and 0-9), so "fiancé" could never match.
+3. **A bracketed note is ignored** `#drop-bracketed-note`: Remove every "(...)" and "[...]" with its contents.  
+   *Why:* A note in brackets says which sense is meant ("Mercury (planet)", "you (plural)"); it is not part of the word. The answer key already drops its own bracketed notes when it is built, so in effect this treats guesses the same way. A note is only removed, never read, so a guess cannot hide a second guess in it.
+4. **Ignore punctuation** `#strip-punctuation`: Drop apostrophes, then replace every remaining character except a-z, 0-9 and whitespace with a space.  
+   *Why:* Trailing periods, brackets, quotes etc. are noise ("drive." matches "drive"). An apostrophe joins a word rather than separating it, so it is dropped, not split: "let's" matches "lets" and "o'clock" matches "oclock", not two separate tokens. A hyphen becomes a space here; the last step then ignores spaces altogether.
+5. **Collapse whitespace** `#collapse-whitespace`: Collapse runs of whitespace to a single space and trim.  
    *Why:* Spacing differences are not meaningful; "ice  cream" should match "ice cream".
-4. **Verbs compared in "to ..." form** `#verb-infinitive`: If the target part-of-speech is action/verb, prefix non-empty values that do not already start with "to " with "to ".  
+6. **A leading "a", "an" or "the" is ignored** `#drop-leading-article`: Remove one leading "a ", "an " or "the " when a word follows it (a value that is only "a" stays).  
+   *Why:* An article in front does not change the word: "a long time ago" names the same thing as "long time ago", and the key "The Nordic countries" the same as "Nordic countries".
+7. **British and American spellings compared as one** `#british-american`: Rewrite each word to its American form: the word list first, then -our -> -or (+s/ed/ing/ful/less/able/ite/ites/er/ers, except four, hour, tour, flour and the other listed words), -ise -> -ize (+e/es/ed/ing/ation/ations/er/ers, at least three letters before), -yse -> -yze, -tre/-bre -> -ter/-ber, ae/oe -> e (at least two letters after; not toe, shoe, hoe, foe, roe, woe, doe, aloe, canoe, oboe).  
+   *Why:* The dictionary leans British ("colour", "centre"), a model may spell the American way, and neither spelling is a different answer. Spelling patterns cover most pairs, a word list covers the rest (grey/gray, doughnut/donut, jewellery/jewelry), and a list of exceptions keeps words apart that only look like a pattern (four is not "for", hour is not "hor"). Both sides are rewritten to the American form, so either spelling matches either. A pattern can still join two different words now and then (a British "storey" and an American "story").
+8. **Verbs compared in "to ..." form** `#verb-infinitive`: If the target part-of-speech is action/verb, prefix non-empty values that do not already start with "to " with "to ".  
    *Why:* The dictionary glosses action words as infinitives ("to drive"). Requiring the same form on both sides keeps verb scoring consistent regardless of how a pipeline phrases it.
+9. **Spaces and hyphens inside an answer are ignored** `#ignore-spaces`: Remove every space (a hyphen became a space two steps earlier).  
+   *Why:* English writes many compounds closed, open or hyphenated ("fishbone", "fish bone", "fish-bone"; "life jacket", "life-jacket") without changing the word. A side effect: phrases that differ only by a space also count as one ("every day" and "everyday", "re-cover" and "recover").
+
+### Matching (after normalization, on the answer side)
+
+A candidate scores when its normalized form equals a normalized answer or one of the other
+forms these rules accept for it:
+
+- **Singular and plural count as the same** `#singular-plural`: Also accept the regular other number of the answer's last word, both ways: add s (or es after s, x, z, ch, sh; y -> ies after a consonant), and remove s, es or ies (-> y).  
+  *Why:* In Bliss the plural is an indicator, and the English number of a gloss mostly comes from English usage ("gloves", "scales", "sports"), so a guess in the other number is the same concept: "rubber glove" for "rubber gloves", "scale" for "scales". A few words change meaning with their number ("cheers", "twins", "greetings") and are accepted all the same. The rule reads the last word whatever it is, so a verb's -s form counts too ("breaks" for "to break").
 
 ### Metrics reported
 
@@ -168,22 +186,25 @@ abortion". **Every change is logged, per target, in `data/answer-aliases.jsonl`*
 `source: "rule" | "curated"` marker (and a rationale for curated rows), so the expansion is
 fully auditable. See `docs/answer-alias-curation.md`.
 
-- **876** of 4186 targets gain ≥1 accepted spelling, adding **1051** extra spellings in total; **721** of those targets were model-curated (the rest expanded by the mechanical rule).
+- **954** of 4745 targets gain ≥1 accepted spelling, adding **1143** extra spellings in total; **809** of those targets were model-curated (the rest expanded by the mechanical rule).
 
 | Target | Raw gloss | Also accepted |
 | --- | --- | --- |
 | `B1164` | abortion (induced) | abortion, induced abortion |
 | `B3996` | bassoon (2) | bassoon |
-| `B1280` | behaviour | behavior |
 | `B1200` | marsupial (animal), pouched mammal | marsupial |
 | `B1349` | brussels sprout(s) | brussels sprout, brussels sprouts |
 
 ## Test sets
 
 Fixed, **nested** subsets (files in `data/sets/`; `node bin/score.js --list-sets`) let you
-iterate cheaply, then run the full set for an official score. Built with seed `blissbench-v1`,
-**stratified by part-of-speech AND word length** (2 / 3 / 4 / 5+ characters) so every prefix
-mirrors both the pos mix and the length mix, and each smaller set is a prefix of the larger.
+iterate cheaply, then run the full set for an official score. Each smaller set is a prefix of
+the larger. Their order was drawn in 0.4.0 with seed `blissbench-v1`, **stratified by part-of-speech
+AND word length** (2 / 3 / 4 / 5+ characters), so every prefix mirrors both the pos mix and the
+length mix. Later versions keep that order (`src/sets/base-order.json`), so each subset keeps its words: a
+word that is no longer a target leaves its place to the next one in the order, and targets that
+are not in it follow all the others, stratified among themselves. In this snapshot
+**4183** targets keep their place and **562** are appended, which first reach the `all` set.
 
 | Set | Targets | File | 95% CI* |
 | --- | ---: | --- | ---: |
@@ -191,7 +212,7 @@ mirrors both the pos mix and the length mix, and each smaller set is a prefix of
 | `100` | 100 | `data/sets/set-100.jsonl` | ±9.8% |
 | `300` | 300 | `data/sets/set-300.jsonl` | ±5.7% |
 | `1000` | 1000 | `data/sets/set-1000.jsonl` | ±3.1% |
-| `all` | 4186 | `data/sets/set-all.jsonl` | 0 (census) |
+| `all` | 4745 | `data/sets/set-all.jsonl` | 0 (census) |
 
 *Rough worst-case 95% confidence half-width (≈0.98/√n) for an accuracy measured on a
 PROPER SUBSET, which is a sample of the eligible population. A set of 50 is a smoke check

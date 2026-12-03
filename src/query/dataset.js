@@ -19,7 +19,7 @@ import {
 } from '../lib/bcode.js';
 import {
   normalizeRawEntry,
-  withoutKerningMarks,
+  withoutLayoutMarks,
   getAnswers,
   getAnswerKey,
   getExplanation
@@ -102,15 +102,13 @@ const spanBaseSet = (baseArr) => {
 };
 
 /**
- * @param {object} options
- * @param {boolean} [options.skipKerningMarks=true] - read every spelling, the entries' and the
- *   caller's, without its kerning marks. Off, a kerned spelling does not parse, so its word is
- *   neither a target nor a related word: how the snapshot of the published sets was read
- *   (loadKit turns it off for that snapshot only).
+ * Every spelling, the entries' and the caller's, is read past its layout marks (kerning marks
+ * and the "^" after a character, see lib/entry.js), which change how a word is drawn and never
+ * what it means.
  */
-export const createDataset = ({ entries, modifiers, indicators, skipKerningMarks = true }) => {
+export const createDataset = ({ entries, modifiers, indicators }) => {
   setModifierReference(modifiers);
-  const readSpelling = (spelling) => (skipKerningMarks ? withoutKerningMarks(spelling) : spelling);
+  const readSpelling = withoutLayoutMarks;
   // Curated indicator meaning (authoritative; NOT the dictionary gloss).
   const indicatorByCode = new Map(((indicators && indicators.entries) || []).map((e) => [e.code, e]));
 
@@ -158,7 +156,7 @@ export const createDataset = ({ entries, modifiers, indicators, skipKerningMarks
   // off the entries it does not count as words, so only an export that flags none at all (as the
   // dictionary's exports no longer do) makes a word of every entry that is not a character.
   const flagsWords = entries.some((raw) => raw.isWord !== undefined);
-  const normalized = entries.map((raw) => normalizeRawEntry(raw, { flagsWords, skipKerningMarks }));
+  const normalized = entries.map((raw) => normalizeRawEntry(raw, { flagsWords }));
   const byId = new Map();
   const bySpelling = new Map();
   const byBaseSpelling = new Map();

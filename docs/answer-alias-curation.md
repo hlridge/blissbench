@@ -24,9 +24,12 @@ truth** for which glosses a rule can safely handle:
 
 | | count | handled by |
 | --- | ---: | --- |
-| clean glosses (no parens) | 3358 | mechanical rule (pass-through) |
+| clean glosses (no parens) | 3829 | mechanical rule (pass-through) |
 | numeric `(1)/(2)` or inflection `(s)/(es)` only | 107 | mechanical rule |
-| **everything else** (a tag outside that whitelist, a stray ` - `, a `(ly)` suffix, a multi-word tag) | **721** | **per-entry model judgement** |
+| **everything else** (a tag outside that whitelist, a stray ` - `, a `(ly)` suffix, a multi-word tag) | **809** | **per-entry model judgement** |
+
+(Counts for the 4745 targets of the 2026-12-03 snapshot. The first round judged 721 of 4186 on
+the 2026-05-23 snapshot; the 0.5.0 round added 90 and re-judged 12, see `CURATION_META.rounds`.)
 
 The **mechanical rule** (`expandAnswerKey`) is deliberately blunt and safe: it strips every
 `(...)` tag to the bare head, cleans a stray ` - ` separator (preserving real word-internal
@@ -34,7 +37,7 @@ hyphens like `brother-in-law`), adds the plural for `(s)/(es)`, and adds dialect
 It **never** fronts a tag or keeps an `X (Y)` literal.
 
 The **curated layer** (`src/rules/answer-alias-curation.js`) holds a model's per-entry
-decision for each of the 721 suspect targets, keyed by `targetId`. `getAnswerKey` prefers a
+decision for each of the 809 suspect targets, keyed by `targetId`. `getAnswerKey` prefers a
 curated entry when present (a safety net still unions back every fully-clean gloss
 alternative so a correct answer is never dropped), and falls back to the rule otherwise.
 
@@ -85,10 +88,15 @@ re-run after a snapshot swap:
 4. `node bin/build-manifest.js`: it **warns** if any suspect target lacks a curated entry,
    so the curation can never be silently incomplete.
 
+The build cannot see a **stale** judgement: one made against a gloss that has since changed.
+So after a snapshot swap, also re-judge every curated target whose gloss differs from the
+previous snapshot, retire entries whose target is gone or whose gloss became clean, and record
+the round in `CURATION_META.rounds`.
+
 ## Invariants (must hold after any regeneration)
 
-- `data/targets.jsonl`, `data/sets/*`, and the snapshot `sha256` (`b54a1ec3…`) stay
-  **byte-identical**: answer text is not part of the frozen set or the hash.
+- `data/targets.jsonl`, `data/sets/*`, and the snapshot `sha256` (`bdf096f4…` since 0.5.0)
+  stay **byte-identical**: answer text is not part of the frozen set or the hash.
 - Answers are **gloss-only** (`filename` is never an answer source; a guard test enforces it).
 - Every accepted form is logged per target in `data/answer-aliases.jsonl` with a
   `source: "rule" | "curated"` marker (and the rationale for curated rows).

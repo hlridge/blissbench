@@ -19,9 +19,13 @@
  * since 2026-12-02, under `code` in older ones. Characters/indicators carry shape codes
  * (e.g. "VL6:0,8;DOT:0,16") and are canonically addressable as `B{id}`.
  *
- * A spelling may hold kerning marks between its characters ("B313/RK:-2/B516/B1162", or AK:
- * for an absolute distance). They set the space between two characters and carry no meaning,
- * so a reader that skips them sees the word's characters (see withoutKerningMarks).
+ * A spelling may hold layout marks, which change how the word is drawn and never what it means:
+ *   - kerning marks between its characters ("B313/RK:-2/B516/B1162", or AK: for an absolute
+ *     distance), which set the space between two characters;
+ *   - a "^" after a character ("B100/B513^", "B158/B655;B86^"), an annotation for where an
+ *     indicator is placed in some unclear cases.
+ * The kit reads every spelling past them, so a reader sees the word's characters (see
+ * withoutLayoutMarks).
  */
 
 import { expandAnswerKey } from '../rules/answer-aliases.js';
@@ -47,15 +51,33 @@ export const withoutKerningMarks = (spelling) =>
     : spelling;
 
 /**
- * @param {object} raw - one entry of the export
- * @param {{ flagsWords?: boolean, skipKerningMarks?: boolean }} [options]
- *   - flagsWords: whether the export the entry comes from flags its words with `isWord`. A
- *     snapshot that does keeps its own flags (and with them its frozen target set); in one that
- *     does not, a word is any entry that is not a character.
- *   - skipKerningMarks: read the spelling without its kerning marks. Off, a kerned spelling is
- *     not a B-code word spelling, which is how the snapshot of the published sets was read.
+ * A spelling without its layout marks, the kerning marks and the "^" after a character:
+ * "B158/B655;B86^" -> "B158/B655;B86", "B313/RK:-2/B516^" -> "B313/B516". The "^" is removed
+ * only where it ends a character (before "/", ";" or the end), which is the only place the
+ * dictionary writes it. Anything else is returned as given, so a shape code or a malformed
+ * spelling still fails where it did.
  */
-export const normalizeRawEntry = (raw, { flagsWords = true, skipKerningMarks = true } = {}) => {
+export const withoutLayoutMarks = (spelling) =>
+  typeof spelling === 'string'
+    ? withoutKerningMarks(spelling.replace(/\^(?=\s*(?:[/;]|$))/g, ''))
+    : spelling;
+
+/**
+ * The spelling of one raw export entry, read past its layout marks: `spellingCode` in exports
+ * since 2026-12-02, `code` in older ones. Every reader of raw entries goes through this, so
+ * the kit and its build scripts read a spelling the same way.
+ */
+export const spellingOfRawEntry = (raw) =>
+  withoutLayoutMarks(raw && raw.spellingCode !== undefined ? raw.spellingCode : raw && raw.code);
+
+/**
+ * @param {object} raw - one entry of the export
+ * @param {{ flagsWords?: boolean }} [options]
+ *   - flagsWords: whether the export the entry comes from flags its words with `isWord`. A
+ *     snapshot that does keeps its own flags; in one that does not, a word is any entry that is
+ *     not a character.
+ */
+export const normalizeRawEntry = (raw, { flagsWords = true } = {}) => {
   const rawSpelling = raw.spellingCode !== undefined ? raw.spellingCode : raw.code;
   const numericId = Number(raw.id);
   if (!Number.isInteger(numericId)) {
@@ -70,7 +92,7 @@ export const normalizeRawEntry = (raw, { flagsWords = true, skipKerningMarks = t
     id: `B${numericId}`,
     numericId,
     bciAvId: raw.bciAvId,
-    spelling: skipKerningMarks ? withoutKerningMarks(rawSpelling) : rawSpelling,
+    spelling: spellingOfRawEntry(raw),
     gloss: raw.gloss || '',
     pos: raw.pos || '',
     explanation: raw.explanation || '',

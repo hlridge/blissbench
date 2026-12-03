@@ -10,7 +10,8 @@
  * Regenerates the FROZEN benchmark artifacts from the bundled snapshot:
  *   data/targets.jsonl     eligible targets, sealed fields    ("what we test")
  *   data/answers.jsonl     hidden answer key (scorer-only)
- *   data/sets/set-*.jsonl  nested, stratified test subsets (50 ⊂ 100 ⊂ … ⊂ all)
+ *   data/sets/set-*.jsonl  nested, stratified test subsets (50 ⊂ 100 ⊂ … ⊂ all), in the order
+ *                          kept from src/sets/base-order.json (new targets appended)
  *   data/manifest.json     snapshot hash + counts + set info  (comparability stamp)
  *   CONTRACT.md            human-readable rules, generated from the rule registries
  *
@@ -29,8 +30,11 @@ import {
   eligibilityRules,
   answerKeyRules,
   normalizationRules,
+  matchingRules,
   metrics,
-  needsCuration
+  needsCuration,
+  getAnswerKey,
+  paths
 } from '../src/index.js';
 import { orderTargetsStratified, buildNestedSubsets } from '../src/lib/sampling.js';
 
@@ -44,6 +48,11 @@ const SET_SEED = 'blissbench-v1';
 // nested prefix mirrors both the pos mix and the length mix of the full set.
 const STRATIFY_BY = ['pos', 'charBucket'];
 const charBucketOf = (charCount) => (charCount >= 5 ? '5+' : String(charCount));
+// The order the subsets are cut from is kept across versions: every target in the base order
+// keeps its place, and the targets the base order does not hold follow all of them, stratified
+// among themselves. So each subset keeps its words (a word that is no longer a target leaves its
+// place to the next one in the order), and words new to a version reach only the larger sets.
+const BASE_ORDER_PATH = 'src/sets/base-order.json';
 
 const writeJsonl = async (filePath, rows) => {
   await mkdir(dirname(filePath), { recursive: true });
@@ -146,6 +155,14 @@ const renderContract = ({ manifest, report, modifiers, indicators, sets, aliases
     push(`   *Why:* ${rule.why}`);
   });
   push('');
+  push('### Matching (after normalization, on the answer side)', '');
+  push('A candidate scores when its normalized form equals a normalized answer or one of the other');
+  push('forms these rules accept for it:', '');
+  matchingRules.forEach((rule) => {
+    push(`- **${rule.title}** \`#${rule.id}\`: ${rule.rule}  `);
+    push(`  *Why:* ${rule.why}`);
+  });
+  push('');
   push('### Metrics reported', '');
   metrics.forEach((metric) => {
     push(`- **${metric.title}** \`#${metric.id}\`: ${metric.rule}  `);
@@ -175,10 +192,20 @@ const renderContract = ({ manifest, report, modifiers, indicators, sets, aliases
   }
 
   push('## Test sets', '');
+  const order = manifest.sets.order;
   push('Fixed, **nested** subsets (files in `data/sets/`; `node bin/score.js --list-sets`) let you');
-  push(`iterate cheaply, then run the full set for an official score. Built with seed \`${SET_SEED}\`,`);
-  push('**stratified by part-of-speech AND word length** (2 / 3 / 4 / 5+ characters) so every prefix');
-  push('mirrors both the pos mix and the length mix, and each smaller set is a prefix of the larger.', '');
+  push('iterate cheaply, then run the full set for an official score. Each smaller set is a prefix of');
+  push(`the larger. Their order was drawn in ${order.baseFrom} with seed \`${SET_SEED}\`, **stratified by part-of-speech`);
+  push('AND word length** (2 / 3 / 4 / 5+ characters), so every prefix mirrors both the pos mix and the');
+  push(`length mix. Later versions keep that order (\`${order.base}\`), so each subset keeps its words: a`);
+  push('word that is no longer a target leaves its place to the next one in the order, and targets that');
+  push('are not in it follow all the others, stratified among themselves. In this snapshot');
+  const firstWithAppended = sets.find((set) => set.count > order.kept);
+  push(
+    `**${order.kept}** targets keep their place and **${order.appended}** are appended, ` +
+      (firstWithAppended ? `which first reach the \`${firstWithAppended.size}\` set.` : 'which reach no subset.'),
+    ''
+  );
   push('| Set | Targets | File | 95% CI* |', '| --- | ---: | --- | ---: |');
   for (const set of sets) {
     const ciCell = set.size === 'all' ? '0 (census)' : `±${set.ci}`;
@@ -246,7 +273,7 @@ const sourceArgPath = () => {
 
 const main = async () => {
   // Default to the pinned snapshot; allow `--source <path>` to swap it for a new round.
-  const sourcePath = sourceArgPath() || out('data/blissary-bliss-dictionary-export-2026-05-23.json');
+  const sourcePath = sourceArgPath() || paths.defaultSource;
   const sourceBuffer = await readFile(sourcePath);
   const kit = await loadKit({ sourcePath });
   const { dataset, modifiers, indicators } = kit;
@@ -267,7 +294,11 @@ const main = async () => {
   // Coverage guard: every suspect target (a tag a rule can't safely read) MUST have a
   // frozen model judgement; otherwise it silently falls back to the lossy rule. Surface
   // any gaps loudly so the curation can never be quietly incomplete (DECISIONS §15).
-  const curationGaps = aliasRows.filter((a) => a.source !== 'curated' && needsCuration(a.base));
+  // Every target is checked, not only those whose key grew: a suspect gloss the rule happens to
+  // clean without adding a form ("to intern - (to)") has no alias row but still needs a judgement.
+  const curationGaps = targets
+    .map((t) => ({ targetId: t.targetId, ...getAnswerKey(dataset.getEntry(t.targetId)) }))
+    .filter((key) => key.source !== 'curated' && needsCuration(key.base));
   const aliasExample = (id) => {
     const row = aliasRows.find((a) => a.targetId === id);
     if (!row) return null;
@@ -278,17 +309,21 @@ const main = async () => {
     .map(aliasExample)
     .filter(Boolean);
 
-  // Build nested, stratified-by-pos subsets. The sampler needs pos (from the
+  // Build nested subsets: the base order first (targets still eligible), then the targets it
+  // does not hold, stratified by pos × length among themselves. The sampler needs pos (from the
   // hidden key) to stratify; the written rows stay sealed.
+  const baseOrder = JSON.parse(await readFile(out(BASE_ORDER_PATH), 'utf8'));
+  if (!Array.isArray(baseOrder.ids)) throw new Error(`${BASE_ORDER_PATH} has no "ids" list.`);
   const posById = new Map(answers.map((a) => [a.targetId, a.pos]));
-  const ordered = orderTargetsStratified(
-    targets.map((t) => ({
-      ...t,
-      pos: posById.get(t.targetId) || '',
-      charBucket: charBucketOf(t.charCount)
-    })),
+  const withStrata = (t) => ({ ...t, pos: posById.get(t.targetId) || '', charBucket: charBucketOf(t.charCount) });
+  const targetById = new Map(targets.map((t) => [t.targetId, t]));
+  const kept = baseOrder.ids.filter((id) => targetById.has(id)).map((id) => withStrata(targetById.get(id)));
+  const inBase = new Set(baseOrder.ids);
+  const appended = orderTargetsStratified(
+    targets.filter((t) => !inBase.has(t.targetId)).map(withStrata),
     { seed: SET_SEED, stratifyBy: STRATIFY_BY }
   );
+  const ordered = [...kept, ...appended];
   const subsets = buildNestedSubsets(ordered, SET_SIZES);
   const setMeta = [];
   for (const subset of subsets) {
@@ -308,12 +343,25 @@ const main = async () => {
       excludedByPrimaryRule: report.byFailedRule,
       failsRuleIndependent: report.byRuleIndependent
     },
-    sets: { seed: SET_SEED, stratifyBy: STRATIFY_BY, sizes: SET_SIZES, files: setMeta.map((s) => ({ size: s.size, count: s.count, file: s.file })) },
+    sets: {
+      seed: SET_SEED,
+      stratifyBy: STRATIFY_BY,
+      order: {
+        base: BASE_ORDER_PATH,
+        baseFrom: baseOrder.from,
+        baseCount: baseOrder.ids.length,
+        kept: kept.length,
+        appended: appended.length
+      },
+      sizes: SET_SIZES,
+      files: setMeta.map((s) => ({ size: s.size, count: s.count, file: s.file }))
+    },
     modifiers: { count: modifiers.count, categories: modifiers.categories.length },
     indicators: { count: indicators.count, groups: indicators.groups.length },
     eligibilityRuleIds: eligibilityRules.map((r) => r.id),
     answerKeyRuleIds: answerKeyRules.map((r) => r.id),
     normalizationRuleIds: normalizationRules.map((r) => r.id),
+    matchingRuleIds: matchingRules.map((r) => r.id),
     answerAliases: aliasStats
   };
 
@@ -337,7 +385,7 @@ const main = async () => {
   } else {
     console.log('  curation coverage: every suspect target is judged ✓');
   }
-  console.log(`  sets: ${setMeta.map((s) => `${s.size}=${s.count}`).join(', ')} (stratified by pos × length, nested)`);
+  console.log(`  sets: ${setMeta.map((s) => `${s.size}=${s.count}`).join(', ')} (nested; ${kept.length} in the ${baseOrder.from} order, ${appended.length} appended, stratified by pos × length)`);
   // Balance check: worst per-category deviation of the smallest set vs the full mix.
   const dist = (items, key) => items.reduce((m, it) => m.set(it[key], (m.get(it[key]) || 0) + 1), new Map());
   const maxDev = (sub, key) => {
