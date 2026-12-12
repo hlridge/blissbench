@@ -521,6 +521,8 @@ export const createDataset = ({ entries, modifiers, indicators }) => {
   // WARNING: a target's own derivationParts describe how THIS word was built
   // ("force + intensity"), a direct tell. Do not feed derivationOf(target) into a
   // prompt. Kept for inspection only; buildContext() never uses it.
+  // The bundled snapshot carries no parts, so with it this returns [] for every entry; it
+  // returns parts only for a snapshot that has them.
   const derivationOf = (idOrCode) => {
     const entry = getEntry(idOrCode);
     if (!entry) return [];

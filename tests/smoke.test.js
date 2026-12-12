@@ -21,6 +21,7 @@ import {
   scoreRow,
   summarizeScores,
   createReport,
+  createDataset,
   evaluateEligibility,
   normalizeRawEntry,
   isBCodeWordSpelling
@@ -166,6 +167,28 @@ test('buildContext is leak-free (no target-private fields)', async () => {
   for (const leak of ['gloss', 'explanation', 'pos', 'answers', 'derivation', 'filename']) {
     assert.equal(leak in ctx, false, `buildContext must not expose ${leak}`);
   }
+});
+
+test('the bundled snapshot carries no derivation parts; derivationOf still reads a snapshot that does', async () => {
+  const kit = await loadKit();
+  const { data } = JSON.parse(await readFile(kit.source.path, 'utf8'));
+  assert.equal(data.filter((e) => 'derivationParts' in e).length, 0);
+  assert.ok(data.every((e) => kit.dataset.derivationOf(e.id).length === 0));
+
+  const part = { id: 'x', code: 'B1', gloss: 'part', bciAvId: 1 };
+  const other = createDataset({
+    entries: [{ ...data[0], derivationParts: [part] }],
+    modifiers: kit.modifiers,
+    indicators: kit.indicators
+  });
+  assert.deepEqual(other.derivationOf(data[0].id), [part]);
+});
+
+test('the contract names the bundled snapshot among the hashes that compare', async () => {
+  const contract = await readFile(resolve(ROOT, 'CONTRACT.md'), 'utf8');
+  const { sha256 } = JSON.parse(await readFile(resolve(ROOT, 'data/manifest.json'), 'utf8'));
+  assert.ok(contract.includes(`- 0.5.1: \`${sha256}\``));
+  assert.ok(contract.includes('- 0.5.0: `bdf096f48e2eb4406833da00eade5512b32c067629d6d88f3538b9f97742bc9f`'));
 });
 
 test('buildContext modifiers are curated and drop head-selection tier', async () => {

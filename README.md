@@ -146,10 +146,10 @@ Full file list:
 | --- | --- |
 | `CONTRACT.md` | every eligibility + scoring rule, generated from the rule registries |
 | `docs/DECISIONS.md` | the design rationale, in plain English |
-| `data/blissary-…-2026-12-03.json` | the pinned Blissary dictionary snapshot, meanings draw on BCI-AV vocabulary (swappable) |
+| `data/blissary-…-2026-12-03.json` | the pinned Blissary dictionary snapshot: the 2026-12-03 export without its `derivationParts`, meanings draw on BCI-AV vocabulary (swappable) |
 | `data/targets.jsonl` | the frozen eligible targets, what we test |
 | `data/answers.jsonl` | the hidden answer key, used only by the scorer |
-| `data/manifest.json` | snapshot hash + counts; runs must share the same `sha256` |
+| `data/manifest.json` | snapshot hash + counts; runs must share the same `sha256`, or one `CONTRACT.md` lists as comparable |
 | `data/modifiers.json`, `data/indicators.json` | curated references (gloss + readings) |
 | `src/` | the Kit API you import |
 | `bin/score.js` | the shared scorer |
@@ -190,7 +190,7 @@ Everything on `kit.dataset`:
 | `modifiersOf(spelling)` | modifier sequences found in a spelling |
 | `indicatorsOf(spelling)` | indicators in a spelling, resolved to their curated meaning |
 | `findBySpelling` / `findByBaseSpelling(spelling)` | preferred entries matching a spelling exactly / ignoring indicators |
-| `getEntry` / `derivationOf` / `answerKeyOf(idOrCode)` | full entry data, inspection/scoring only, never feed to a prompt |
+| `getEntry` / `derivationOf` / `answerKeyOf(idOrCode)` | full entry data, inspection/scoring only, never feed to a prompt; the bundled snapshot carries no derivation parts, so `derivationOf` returns `[]` for every entry |
 | `eligibilityReport()` | counts of eligible / excluded |
 
 The target entry is sealed deliberately: its gloss, explanation, part of speech and
@@ -377,7 +377,8 @@ re-running never overwrites an earlier record:
 
 ## Ground rules
 
-- Two runs compare only if they share the same `manifest.sha256` and the same set seed.
+- Two runs compare only if they share the same set seed and the same `manifest.sha256`, or hashes
+  that `CONTRACT.md` lists as comparable (0.5.0 and 0.5.1 are).
 - A score is **official** only at `--set all`, with full coverage and no duplicate rows; the
   scorer says so explicitly.
 - The middle is free, but don't feed the model the target's own entry (gloss, explanation,
@@ -393,7 +394,8 @@ could look one up. Integrity comes from discipline, not concealment: build from
 
 Drop a newer Blissary dictionary export (same shape) into `data/`, point `loadKit`/scripts at
 it, and run `npm run build`. You get a new frozen set with a new `sha256`; agree on which
-snapshot a round uses. All runs in a round share that hash and the set seed.
+snapshot a round uses. All runs in a round share the set seed and that hash, or hashes that
+`CONTRACT.md` lists as comparable.
 
 Exports since 2026-12-02 give the spelling under `spellingCode`, older ones under `code`; the
 kit reads either. It reads every spelling past its layout marks, which change how a word is
@@ -407,6 +409,17 @@ judgement is made against one snapshot's gloss, so after a swap, re-judge every 
 whose gloss changed.
 
 ## Changes
+
+**0.5.1** takes the `derivationParts` out of the bundled snapshot and changes nothing else. Scores
+from 0.5.0 and 0.5.1 compare.
+
+- **What left:** each entry's list of the parts it is drawn from. The parts were written in the
+  notation Blissary.com draws its own cards with, which is not dictionary data and can change. The
+  bundled file is therefore no longer the export as published (`NOTICE`).
+- **Why the scores still compare:** the parts never reached a prompt or a score. Every target,
+  answer, set and context is identical to 0.5.0's. The snapshot's hash did change, so
+  `CONTRACT.md` lists both hashes as one benchmark.
+- `derivationOf` stays, and returns an empty list for every entry of the bundled snapshot.
 
 **0.5.0** breaks comparability with 0.4.0 once, on purpose: the questions, the answer keys and
 the scoring all changed together, so scores from the two versions do not compare.

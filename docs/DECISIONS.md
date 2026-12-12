@@ -239,7 +239,8 @@ keeps `CONTRACT.md` honest and the artifacts reproducible.
 
 Drop a newer Blissary dictionary export (same shape) into `data/`, point `loadKit`/scripts at it,
 and re-run the builds. You get a new frozen set with a new `sha256`; agree on which snapshot a
-round uses. All runs must share the same hash **and** seed for scores to compare. After a swap,
+round uses. All runs must share the same seed **and** the same hash (or hashes `CONTRACT.md` lists as
+one benchmark, §20) for scores to compare. After a swap,
 re-judge every curated alias whose gloss changed (the build only warns about missing ones), and
 at the release replace `src/sets/base-order.json` with the new `set-all` order.
 
@@ -266,6 +267,22 @@ stop comparing anyway. Rather than break comparability once per fix, 0.5.0 bundl
 - **A second curation round** (`CURATION_META.rounds`): 90 new targets judged, 12 re-judged
   because their gloss changed, 2 retired (one no longer a target, one whose gloss became clean).
   The coverage guard now checks every target, not only those whose key grew.
+
+## 20. 0.5.1: the snapshot without its derivation parts
+
+The export's `derivationParts` were written in the notation Blissary.com draws its own cards with:
+markers for faint pieces, internal ids, a copy of each part's gloss. Public data should carry what
+the data means, not how one site draws it, and people who build on the kit's copy would learn a
+notation that changes for that site's own reasons. Only `derivationOf` read the parts, for
+inspection, so 0.5.1 takes them out of the snapshot.
+
+- **The benchmark is the same.** A rebuild matched 0.5.0 on every target, answer, set and context.
+  The snapshot's hash changed, so `CONTRACT.md` lists the two hashes as one benchmark
+  (`COMPARABLE_SNAPSHOTS` in `bin/build-manifest.js`).
+- **The file keeps its name.** The name says which export the copy comes from, and a patch release
+  should not break a path. The hash tells the two copies apart; `NOTICE` states the change.
+- **`derivationOf` stays** and returns an empty list, as it always did for an entry without parts.
+- **Git history is left alone.** Earlier versions still hold the parts.
 
 ## 13. Neighbours: the third match group (shared-affix words)
 

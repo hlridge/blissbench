@@ -95,7 +95,7 @@ the round in `CURATION_META.rounds`.
 
 ## Invariants (must hold after any regeneration)
 
-- `data/targets.jsonl`, `data/sets/*`, and the snapshot `sha256` (`bdf096f4…` since 0.5.0)
+- `data/targets.jsonl`, `data/sets/*`, and the snapshot `sha256` (`4a7d2641…` since 0.5.1)
   stay **byte-identical**: answer text is not part of the frozen set or the hash.
 - Answers are **gloss-only** (`filename` is never an answer source; a guard test enforces it).
 - Every accepted form is logged per target in `data/answer-aliases.jsonl` with a

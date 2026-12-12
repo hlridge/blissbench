@@ -15,8 +15,9 @@
  *   data/manifest.json     snapshot hash + counts + set info  (comparability stamp)
  *   CONTRACT.md            human-readable rules, generated from the rule registries
  *
- * All runs must share the SAME manifest (same sha256, same seed) so their sets and
- * scores line up. Swap the JSON, re-run this, get a new frozen round.
+ * All runs must share the SAME manifest (same sha256, or one listed with it in
+ * COMPARABLE_SNAPSHOTS, and the same seed) so their sets and scores line up.
+ * Swap the JSON, re-run this, get a new frozen round.
  *
  * Run:  node bin/build-manifest.js
  */
@@ -54,6 +55,23 @@ const charBucketOf = (charCount) => (charCount >= 5 ? '5+' : String(charCount));
 // place to the next one in the order), and words new to a version reach only the larger sets.
 const BASE_ORDER_PATH = 'src/sets/base-order.json';
 
+// Snapshots that differ in bytes but are one benchmark: the same targets, answers, sets and
+// contexts. List a pair only after comparing all four. The contract prints the group that holds
+// the snapshot being built, and nothing when no group does (a swapped snapshot).
+const COMPARABLE_SNAPSHOTS = [
+  {
+    snapshots: [
+      { kitVersion: '0.5.0', sha256: 'bdf096f48e2eb4406833da00eade5512b32c067629d6d88f3538b9f97742bc9f' },
+      { kitVersion: '0.5.1', sha256: '4a7d2641a680cc6dcd47339b6d6c45248803e10b5bb7f6e0be30a20977b54222' }
+    ],
+    change: 'the 2026-12-03 Blissary export without its `derivationParts`',
+    why: [
+      '0.5.1 only took the `derivationParts` out of each entry. They reach no prompt and no score, and a',
+      'comparison of the two versions found every target, answer, set and context identical.'
+    ]
+  }
+];
+
 const writeJsonl = async (filePath, rows) => {
   await mkdir(dirname(filePath), { recursive: true });
   await writeFile(filePath, `${rows.map((r) => JSON.stringify(r)).join('\n')}\n`, 'utf8');
@@ -79,7 +97,16 @@ const renderContract = ({ manifest, report, modifiers, indicators, sets, aliases
   push(`- SHA-256: \`${manifest.sha256}\``);
   push(`- Kit version: \`${manifest.kitVersion}\``);
   push(`- Entries: **${report.total}** total → **${report.eligible}** eligible targets`, '');
-  push('Scores are comparable only across runs that share the same SHA-256 (and set seed).', '');
+  const comparable = COMPARABLE_SNAPSHOTS.find((g) => g.snapshots.some((s) => s.sha256 === manifest.sha256));
+  if (comparable) {
+    push(`This snapshot is a changed copy: ${comparable.change}.`, '');
+    push('Scores are comparable only across runs that share the same SHA-256 (and set seed), or whose');
+    push('SHA-256 values are listed here as one benchmark:', '');
+    comparable.snapshots.forEach((s) => push(`- ${s.kitVersion}: \`${s.sha256}\``));
+    push('', ...comparable.why, '');
+  } else {
+    push('Scores are comparable only across runs that share the same SHA-256 (and set seed).', '');
+  }
 
   push('## What the model may see (information sealing)', '');
   push('The target entry is **off-bounds for information seeking**. Anything in the target\'s own');

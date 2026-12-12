@@ -7,11 +7,20 @@
 ## Snapshot
 
 - Source: `data/blissary-bliss-dictionary-export-2026-12-03.json`
-- SHA-256: `bdf096f48e2eb4406833da00eade5512b32c067629d6d88f3538b9f97742bc9f`
-- Kit version: `0.5.0`
+- SHA-256: `4a7d2641a680cc6dcd47339b6d6c45248803e10b5bb7f6e0be30a20977b54222`
+- Kit version: `0.5.1`
 - Entries: **6556** total → **4745** eligible targets
 
-Scores are comparable only across runs that share the same SHA-256 (and set seed).
+This snapshot is a changed copy: the 2026-12-03 Blissary export without its `derivationParts`.
+
+Scores are comparable only across runs that share the same SHA-256 (and set seed), or whose
+SHA-256 values are listed here as one benchmark:
+
+- 0.5.0: `bdf096f48e2eb4406833da00eade5512b32c067629d6d88f3538b9f97742bc9f`
+- 0.5.1: `4a7d2641a680cc6dcd47339b6d6c45248803e10b5bb7f6e0be30a20977b54222`
+
+0.5.1 only took the `derivationParts` out of each entry. They reach no prompt and no score, and a
+comparison of the two versions found every target, answer, set and context identical.
 
 ## What the model may see (information sealing)
 

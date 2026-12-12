@@ -27,6 +27,10 @@ from it (`data/targets.jsonl`, `data/answers.jsonl`, `data/answer-aliases.jsonl`
 under Creative Commons Attribution 4.0 International (CC BY 4.0):
 https://creativecommons.org/licenses/by/4.0/
 
+Changes: the bundled snapshot is not the export as published. The kit removed the
+`derivationParts` of every entry from the 2026-12-03 export; everything else is as
+published. The derived artifacts are the kit's own selections and adaptations of it.
+
 Attribution, as the export gives it:
 - Blissary.com (https://blissary.com/licence), CC BY 4.0
   Its symbol meanings draw on BCI-AV's authorized vocabulary (Blissymbolics

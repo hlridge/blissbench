@@ -1,8 +1,8 @@
 {
-  "kitVersion": "0.5.0",
+  "kitVersion": "0.5.1",
   "sourceFile": "blissary-bliss-dictionary-export-2026-12-03.json",
-  "sha256": "bdf096f48e2eb4406833da00eade5512b32c067629d6d88f3538b9f97742bc9f",
-  "generatedAt": "2026-12-03T09:46:22.935Z",
+  "sha256": "4a7d2641a680cc6dcd47339b6d6c45248803e10b5bb7f6e0be30a20977b54222",
+  "generatedAt": "2026-12-12T01:51:47.667Z",
   "counts": {
     "total": 6556,
     "eligible": 4745,
